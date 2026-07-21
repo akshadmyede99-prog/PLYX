@@ -1,0 +1,200 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// -------------------------------------------------------------
+// ENUMS
+// -------------------------------------------------------------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  PROFESSIONAL
+}
+
+enum MatchStatus {
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum Visibility {
+  PUBLIC
+  PRIVATE
+  INVITE_ONLY
+}
+
+enum ParticipationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  LEFT
+}
+
+enum NotificationType {
+  JOIN_REQUEST
+  REQUEST_ACCEPTED
+  REQUEST_REJECTED
+  MATCH_UPDATED
+  MATCH_CANCELLED
+}
+
+// -------------------------------------------------------------
+// MODELS
+// -------------------------------------------------------------
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String?
+  googleId     String?       @unique
+  role         Role          @default(USER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  
+  // Relations
+  profile      Profile?
+  sports       UserSport[]
+  organized    Match[]       @relation("Organizer")
+  joined       Participation[]
+  messages     Message[]
+  ratingsGiven Rating[]      @relation("Reviewer")
+  ratingsRecd  Rating[]      @relation("Reviewee")
+  notifications Notification[]
+}
+
+model Profile {
+  id        String   @id @default(uuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  avatarUrl String?
+  bio       String?
+  location  String?
+  latitude  Float?   // Stored directly for query speed & radius queries
+  longitude Float?   // Stored directly for query speed & radius queries
+  updatedAt DateTime @updatedAt
+}
+
+model Sport {
+  id        String      @id @default(uuid())
+  name      String      @unique // e.g. "Football"
+  slug      String      @unique // e.g. "football"
+  iconUrl   String?
+  
+  // Relations
+  users     UserSport[]
+  matches   Match[]
+}
+
+model UserSport {
+  id         String     @id @default(uuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sportId    String
+  sport      Sport      @relation(fields: [sportId], references: [id], onDelete: Cascade)
+  skillLevel SkillLevel
+
+  // Constraints: A user can declare only one skill preference per sport
+  @@unique([userId, sportId])
+}
+
+model Match {
+  id                 String          @id @default(uuid())
+  organizerId        String
+  organizer          User            @relation("Organizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  sportId            String
+  sport              Sport           @relation(fields: [sportId], references: [id], onDelete: Cascade)
+  title              String
+  description        String?
+  location           String          // Readable address
+  latitude           Float?          // Used for nearby match searches
+  longitude          Float?          // Used for nearby match searches
+  dateTime           DateTime
+  maxPlayers         Int
+  requiredSkillLevel SkillLevel
+  visibility         Visibility      @default(PUBLIC)
+  status             MatchStatus     @default(UPCOMING)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  
+  // Relations
+  participations     Participation[]
+  messages           Message[]
+  ratings            Rating[]
+  notifications      Notification[]
+
+  // Indexes to optimize sorting/filtering matches on the client dashboard
+  @@index([dateTime, status])
+  @@index([sportId])
+}
+
+model Participation {
+  id       String              @id @default(uuid())
+  matchId  String
+  match    Match               @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status   ParticipationStatus @default(PENDING)
+  joinedAt DateTime            @default(now())
+
+  // Constraints: A user can register for a match only once
+  @@unique([matchId, userId])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  matchId   String
+  match     Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User     @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content   String
+  createdAt DateTime @default(now())
+
+  // Index to speed up fetching message histories for active matches
+  @@index([matchId])
+}
+
+model Rating {
+  id                 String   @id @default(uuid())
+  matchId            String
+  match              Match    @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  reviewerId         String
+  reviewer           User     @relation("Reviewer", fields: [reviewerId], references: [id], onDelete: Cascade)
+  revieweeId         String
+  reviewee           User     @relation("Reviewee", fields: [revieweeId], references: [id], onDelete: Cascade)
+  skillScore         Int      // e.g. 1-5
+  sportsmanshipScore Int      // e.g. 1-5
+  comment            String?
+  createdAt          DateTime @default(now())
+
+  // Constraints: A player can rate another specific player only once per match
+  @@unique([matchId, reviewerId, revieweeId])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      NotificationType
+  title     String
+  message   String
+  matchId   String?
+  match     Match?           @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+}

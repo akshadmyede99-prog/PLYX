@@ -1,0 +1,41 @@
+@import "tailwindcss";
+
+@theme {
+  --color-plyx-black: #000000;
+  --color-plyx-black-lighter: #111111;
+  --color-plyx-green: #26ff00;
+  --color-plyx-green-hover: #1ed100;
+  --color-plyx-white: #ffffff;
+}
+
+@layer base {
+  body {
+    @apply bg-plyx-black text-plyx-white antialiased selection:bg-plyx-green selection:text-white;
+  }
+
+  /* Google Places Autocomplete Dark Mode Fixes */
+  .pac-container {
+    background-color: #1a1a1a !important; /* plyx-black */
+    border: 1px solid #374151 !important; /* border-gray-700 */
+    border-radius: 0.5rem !important;
+    font-family: inherit !important;
+    z-index: 9999 !important;
+    box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.5) !important;
+  }
+  .pac-item {
+    padding: 10px 12px !important;
+    cursor: pointer !important;
+    border-top: 1px solid #2d2d2d !important;
+    color: #d1d5db !important; /* text-gray-300 */
+  }
+  .pac-item:hover, .pac-item-selected {
+    background-color: #2d2d2d !important; /* plyx-black-lighter */
+  }
+  .pac-item-query {
+    color: #e2f23b !important; /* plyx-green */
+    font-weight: bold !important;
+  }
+  .pac-matched {
+    color: #e2f23b !important;
+  }
+}
